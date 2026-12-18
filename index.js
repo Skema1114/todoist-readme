@@ -1,6 +1,7 @@
 const core = require("@actions/core");
 const axios = require("axios");
 const fs = require("fs");
+const { spawnSync } = require("child_process");
 const exec = require("./exec");
 
 const TODOIST_API_KEY = core.getInput("TODOIST_API_KEY");
@@ -58,6 +59,11 @@ async function updateReadme(stats) {
 
   const newReadme = readme.replace(new RegExp(`${start}[\\s\\S]*${end}`), `${start}\n${content}\n${end}`);
 
+  if (newReadme === readme) {
+    console.log("No changes to README.md, skipping commit.");
+    return;
+  }
+
   fs.writeFileSync(README_FILE_PATH, newReadme);
 
   await commitReadme();
@@ -71,6 +77,13 @@ async function commitReadme() {
   await exec("git", ["config", "--global", "user.name", committerUsername]);
 
   await exec("git", ["add", "README.md"]);
+
+  const diffCheck = spawnSync("git", ["diff", "--cached", "--quiet"]);
+  if (diffCheck.status === 0) {
+    console.log("Nothing to commit, skipping push.");
+    return;
+  }
+
   await exec("git", ["commit", "-m", "Todoist stats updated"]);
   await exec("git", ["push"]);
 }

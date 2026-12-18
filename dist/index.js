@@ -30154,6 +30154,7 @@ var __webpack_exports__ = {};
 const core = __nccwpck_require__(7484);
 const axios = __nccwpck_require__(4922);
 const fs = __nccwpck_require__(9896);
+const { spawnSync } = __nccwpck_require__(5317);
 const exec = __nccwpck_require__(680);
 
 const TODOIST_API_KEY = core.getInput("TODOIST_API_KEY");
@@ -30211,6 +30212,11 @@ async function updateReadme(stats) {
 
   const newReadme = readme.replace(new RegExp(`${start}[\\s\\S]*${end}`), `${start}\n${content}\n${end}`);
 
+  if (newReadme === readme) {
+    console.log("No changes to README.md, skipping commit.");
+    return;
+  }
+
   fs.writeFileSync(README_FILE_PATH, newReadme);
 
   await commitReadme();
@@ -30224,6 +30230,13 @@ async function commitReadme() {
   await exec("git", ["config", "--global", "user.name", committerUsername]);
 
   await exec("git", ["add", "README.md"]);
+
+  const diffCheck = spawnSync("git", ["diff", "--cached", "--quiet"]);
+  if (diffCheck.status === 0) {
+    console.log("Nothing to commit, skipping push.");
+    return;
+  }
+
   await exec("git", ["commit", "-m", "Todoist stats updated"]);
   await exec("git", ["push"]);
 }
